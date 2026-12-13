@@ -8,6 +8,12 @@ export class ApiError extends Error {
   }
 }
 
+// AuthContext registers a function here that runs when a session has ended
+let onUnauthorized = null;
+export function setUnauthorizedHandler(fn) {
+  onUnauthorized = fn;
+}
+
 // Every call to the API goes through this one function
 export async function api(path, { method = 'GET', body } = {}) {
   let res;
@@ -26,6 +32,11 @@ export async function api(path, { method = 'GET', body } = {}) {
   const data = await res.json().catch(() => null);
 
   if (!res.ok) {
+    // A 401 on a normal call means the session ended.
+    // Skip /auth/ paths: a 401 there is expected (wrong password, not logged in yet).
+    if (res.status === 401 && !path.startsWith('/auth/') && onUnauthorized) {
+      onUnauthorized();
+    }
     throw new ApiError(res.status, data?.error || 'Something went wrong');
   }
 

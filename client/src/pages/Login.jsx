@@ -5,7 +5,7 @@ import { useAuth } from '../AuthContext';
 
 function Login() {
   const navigate = useNavigate();
-  const { refreshUser } = useAuth();
+  const { refreshUser, sessionExpired } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -29,6 +29,7 @@ function Login() {
   return (
     <main>
       <h1>Log in</h1>
+      {sessionExpired && <p role="alert">Your session expired. Please log in again.</p>}
       <form onSubmit={handleSubmit}>
         <label>
           Email
