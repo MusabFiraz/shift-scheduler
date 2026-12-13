@@ -3,9 +3,11 @@ const pool = require('./db');
 const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
 const cors = require('cors');
+const cookieParser = require('cookie-parser');
 
 const app = express();
-app.use(cors({ origin: 'http://localhost:5173' }));
+app.use(cors({ origin: 'http://localhost:5173', credentials: true }));
+app.use(cookieParser());
 const PORT = 3000;
 
 app.use(express.json());
@@ -17,16 +19,16 @@ const TIME_REGEX = /^([01]\d|2[0-3]):[0-5]\d$/;
 const clean = (value) => (typeof value === 'string' ? value.trim() : '');
 
 
-// Gatekeeper: checks the login token and saves who is asking
+// Gatekeeper: checks the login cookie and saves who is asking
 function requireAuth(req, res, next) {
-  const header = req.headers.authorization;
+  const token = req.cookies.token;
 
-  if (!header || !header.startsWith('Bearer ')) {
+  if (!token) {
     return res.status(401).json({ error: 'missing token' });
   }
 
   try {
-    const payload = jwt.verify(header.slice(7), process.env.JWT_SECRET);
+    const payload = jwt.verify(token, process.env.JWT_SECRET);
 
     // Tokens from before multi-tenancy have no businessId, so reject them
     if (!payload.businessId) {
@@ -136,40 +138,6 @@ app.delete('/employees/:id', requireAuth, async (req, res) => {
   }
 });
 
-// Log in: check the password, hand back a signed token
-app.post('/auth/login', async (req, res) => {
-  try {
-   
-    const email = clean(req.body.email).toLowerCase();
-    const password = typeof req.body.password === 'string' ? req.body.password : '';
-
-    if (!email || !password) {
-      return res.status(400).json({ error: 'email and password are required' });
-    }
-
-    const result = await pool.query('SELECT * FROM users WHERE email = $1', [email]);
-    const user = result.rows[0];
-
-    const passwordOk = user && await bcrypt.compare(password, user.password_hash);
-
-    if (!passwordOk) {
-      return res.status(401).json({ error: 'invalid email or password' });
-    }
-    
-    const token = jwt.sign(
-      { userId: user.id, businessId: user.business_id },
-      process.env.JWT_SECRET,
-      { expiresIn: '8h' }
-    );
-    
-    res.json({ token });
-  } catch (err) {
-    console.error(err);
-    res.status(500).json({ status: 'error' });
-  }
-
-});
-
 app.post('/auth/signup', async (req, res) => {
   const businessName = clean(req.body.businessName);
   const managerName = clean(req.body.managerName);
@@ -220,6 +188,77 @@ app.post('/auth/signup', async (req, res) => {
   } finally {
     client.release();
   }
+});
+
+// Log in: check the password, set a signed token in an httpOnly cookie
+app.post('/auth/login', async (req, res) => {
+  try {
+    const email = clean(req.body.email).toLowerCase();
+    const password = typeof req.body.password === 'string' ? req.body.password : '';
+
+    if (!email || !password) {
+      return res.status(400).json({ error: 'email and password are required' });
+    }
+
+    const result = await pool.query('SELECT * FROM users WHERE email = $1', [email]);
+    const user = result.rows[0];
+
+    const passwordOk = user && await bcrypt.compare(password, user.password_hash);
+
+    if (!passwordOk) {
+      return res.status(401).json({ error: 'invalid email or password' });
+    }
+
+    const token = jwt.sign(
+      { userId: user.id, businessId: user.business_id },
+      process.env.JWT_SECRET,
+      { expiresIn: '8h' }
+    );
+
+    res.cookie('token', token, {
+      httpOnly: true,
+      sameSite: 'lax',
+      secure: process.env.NODE_ENV === 'production',
+      maxAge: 8 * 60 * 60 * 1000, // 8 hours, matches the token
+    });
+    
+    res.json({ ok: true });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ status: 'error' });
+  }
+});
+
+// Who is logged in right now? (React calls this on page load)
+app.get('/auth/me', requireAuth, async (req, res) => {
+  try {
+    const result = await pool.query(
+      `SELECT u.id, u.name, u.email, b.name AS business_name
+       FROM users u
+       JOIN businesses b ON b.id = u.business_id
+       WHERE u.id = $1 AND u.business_id = $2`,
+      [req.userId, req.businessId]
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(401).json({ error: 'invalid token, please log in again' });
+    }
+
+    res.json(result.rows[0]);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ status: 'error' });
+  }
+});
+
+// Log out: clear the cookie
+app.post('/auth/logout', (req, res) => {
+  res.clearCookie('token', {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: process.env.NODE_ENV === 'production',
+  });
+  res.json({ ok: true });
 });
 
 // Add an availability window for one of MY employees
