@@ -4,19 +4,8 @@ import Signup from './pages/Signup';
 import ProtectedRoute from './ProtectedRoute';
 import { useAuth } from './AuthContext';
 import { api } from './api';
+import Employees from './pages/Employees';
 
-// Temporary placeholder, we'll replace it with the real employee list
-function Employees() {
-  const { user, logout } = useAuth();
-  return (
-    <main>
-      <h1>Employees</h1>
-      <p>{user.business_name}, logged in as {user.name}</p>
-      <button onClick={logout}>Log out</button>
-      <button onClick={() => api('/employees').catch(() => {})}>Test call</button>
-    </main>
-  );
-}
 
 function App() {
   return (
