@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import { api } from '../api';
 import { useAuth } from '../AuthContext';
@@ -83,6 +84,7 @@ function Employees() {
                     {employees.map((e) => (
                         <li key={e.id}>
                             {e.name} ({e.role}){' '}
+                            <Link to={`/employees/${e.id}/availability`}>Availability</Link>{' '}
                             <button onClick={() => handleDelete(e)}>Delete</button>
                         </li>
                     ))}

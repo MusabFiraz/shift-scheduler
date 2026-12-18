@@ -1,11 +1,9 @@
 import { Routes, Route } from 'react-router-dom';
 import Login from './pages/Login';
 import Signup from './pages/Signup';
-import ProtectedRoute from './ProtectedRoute';
-import { useAuth } from './AuthContext';
-import { api } from './api';
 import Employees from './pages/Employees';
-
+import Availability from './pages/Availability';
+import ProtectedRoute from './ProtectedRoute';
 
 function App() {
   return (
@@ -17,6 +15,14 @@ function App() {
         element={
           <ProtectedRoute>
             <Employees />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/employees/:id/availability"
+        element={
+          <ProtectedRoute>
+            <Availability />
           </ProtectedRoute>
         }
       />
