@@ -65,13 +65,13 @@ app.get('/employees', requireAuth, async (req, res) => {
     const role = clean(req.query.role);
     const result = role
       ? await pool.query(
-          'SELECT * FROM employees WHERE business_id = $1 AND role = $2 ORDER BY name',
-          [req.businessId, role]
-        )
+        'SELECT * FROM employees WHERE business_id = $1 AND role = $2 ORDER BY name',
+        [req.businessId, role]
+      )
       : await pool.query(
-          'SELECT * FROM employees WHERE business_id = $1 ORDER BY name',
-          [req.businessId]
-        );
+        'SELECT * FROM employees WHERE business_id = $1 ORDER BY name',
+        [req.businessId]
+      );
     res.json(result.rows);
   } catch (err) {
     console.error(err);
@@ -87,16 +87,16 @@ app.post('/employees', requireAuth, async (req, res) => {
   const phone = clean(req.body.phone);
 
   if (!name || name.length > 100) {
-    return res.status(400).json({ error: 'name is required (max 100 characters)' });
+    return res.status(400).json({ error: 'name is required (max 100 characters)', field: 'name' });
   }
   if (!role || role.length > 50) {
-    return res.status(400).json({ error: 'role is required (max 50 characters)' });
+    return res.status(400).json({ error: 'role is required (max 50 characters)', field: 'role' });
   }
   if (email && (!EMAIL_REGEX.test(email) || email.length > 254)) {
-    return res.status(400).json({ error: 'email is not valid' });
+    return res.status(400).json({ error: 'email is not valid', field: 'email' });
   }
   if (phone.length > 30) {
-    return res.status(400).json({ error: 'phone is too long (max 30 characters)' });
+    return res.status(400).json({ error: 'phone is too long (max 30 characters)', field: 'phone' });
   }
 
   try {
@@ -145,16 +145,16 @@ app.post('/auth/signup', async (req, res) => {
   const password = typeof req.body.password === 'string' ? req.body.password : '';
 
   if (!businessName || businessName.length > 100) {
-    return res.status(400).json({ error: 'business name is required (max 100 characters)' });
+    return res.status(400).json({ error: 'business name is required (max 100 characters)', field: 'businessName' });
   }
   if (!managerName || managerName.length > 100) {
-    return res.status(400).json({ error: 'manager name is required (max 100 characters)' });
+    return res.status(400).json({ error: 'manager name is required (max 100 characters)', field: 'managerName' });
   }
   if (!EMAIL_REGEX.test(email) || email.length > 254) {
-    return res.status(400).json({ error: 'a valid email is required' });
+    return res.status(400).json({ error: 'a valid email is required', field: 'email' });
   }
   if (password.length < 8 || password.length > 72) {
-    return res.status(400).json({ error: 'password must be between 8 and 72 characters' });
+    return res.status(400).json({ error: 'password must be between 8 and 72 characters', field: 'password' });
   }
 
   const passwordHash = await bcrypt.hash(password, 10);
@@ -181,7 +181,7 @@ app.post('/auth/signup', async (req, res) => {
   } catch (err) {
     await client.query('ROLLBACK');
     if (err.code === '23505') {
-      return res.status(409).json({ error: 'email already registered' });
+      return res.status(409).json({ error: 'email already registered', field: 'email' });
     }
     console.error(err);
     res.status(500).json({ status: 'error' });
@@ -221,7 +221,7 @@ app.post('/auth/login', async (req, res) => {
       secure: process.env.NODE_ENV === 'production',
       maxAge: 8 * 60 * 60 * 1000, // 8 hours, matches the token
     });
-    
+
     res.json({ ok: true });
   } catch (err) {
     console.error(err);
@@ -269,20 +269,20 @@ app.post('/employees/:id/availability', requireAuth, async (req, res) => {
   const endTime = clean(req.body.endTime);
   const note = clean(req.body.note);
 
-  if (!Number.isInteger(employeeId) || employeeId < 1) {
-    return res.status(400).json({ error: 'invalid employee id' });
-  }
   if (!Number.isInteger(dayOfWeek) || dayOfWeek < 0 || dayOfWeek > 6) {
-    return res.status(400).json({ error: 'dayOfWeek must be 0 (Sunday) to 6 (Saturday)' });
+    return res.status(400).json({ error: 'dayOfWeek must be 0 (Sunday) to 6 (Saturday)', field: 'dayOfWeek' });
   }
-  if (!TIME_REGEX.test(startTime) || !TIME_REGEX.test(endTime)) {
-    return res.status(400).json({ error: 'startTime and endTime must look like 16:00' });
+  if (!TIME_REGEX.test(startTime)) {
+    return res.status(400).json({ error: 'startTime must look like 16:00', field: 'startTime' });
+  }
+  if (!TIME_REGEX.test(endTime)) {
+    return res.status(400).json({ error: 'endTime must look like 16:00', field: 'endTime' });
   }
   if (endTime <= startTime) {
-    return res.status(400).json({ error: 'endTime must be after startTime' });
+    return res.status(400).json({ error: 'endTime must be after startTime', field: 'endTime' });
   }
   if (note.length > 200) {
-    return res.status(400).json({ error: 'note is too long (max 200 characters)' });
+    return res.status(400).json({ error: 'note is too long (max 200 characters)', field: 'note' });
   }
 
   try {
@@ -291,18 +291,18 @@ app.post('/employees/:id/availability', requireAuth, async (req, res) => {
       'SELECT id FROM employees WHERE id = $1 AND business_id = $2',
       [employeeId, req.businessId]
     );
-    
+
     if (owner.rows.length === 0) {
       return res.status(404).json({ error: 'employee not found' });
     }
-    
+
     const overlap = await pool.query(
       `SELECT id FROM availability
        WHERE employee_id = $1 AND business_id = $2 AND day_of_week = $3
          AND start_time < $5 AND end_time > $4`,
       [employeeId, req.businessId, dayOfWeek, startTime, endTime]
     );
-    
+
     if (overlap.rows.length > 0) {
       return res.status(409).json({ error: 'overlaps an existing availability window' });
     }
@@ -357,7 +357,7 @@ app.delete('/employees/:id/availability/:windowId', requireAuth, async (req, res
   const windowId = Number(req.params.windowId);
 
   if (!Number.isInteger(employeeId) || employeeId < 1 ||
-      !Number.isInteger(windowId) || windowId < 1) {
+    !Number.isInteger(windowId) || windowId < 1) {
     return res.status(400).json({ error: 'invalid id' });
   }
 

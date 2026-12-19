@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { api } from '../api';
 import { useAuth } from '../AuthContext';
+import { Link, useNavigate } from 'react-router-dom';
 
 function Login() {
   const navigate = useNavigate();
@@ -56,6 +56,7 @@ function Login() {
           {loading ? 'Logging in...' : 'Log in'}
         </button>
       </form>
+      <p>New here? <Link to="/signup">Create an account</Link></p>
     </main>
   );
 }

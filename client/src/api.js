@@ -2,9 +2,10 @@ const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
 // An error that remembers the HTTP status (401, 409, ...)
 export class ApiError extends Error {
-  constructor(status, message) {
+  constructor(status, message, field) {
     super(message);
     this.status = status;
+    this.field = field; // which input the error belongs to, if the API said
   }
 }
 
@@ -37,7 +38,7 @@ export async function api(path, { method = 'GET', body } = {}) {
     if (res.status === 401 && !path.startsWith('/auth/') && onUnauthorized) {
       onUnauthorized();
     }
-    throw new ApiError(res.status, data?.error || 'Something went wrong');
+    throw new ApiError(res.status, data?.error || 'Something went wrong', data?.field);
   }
 
   return data;
