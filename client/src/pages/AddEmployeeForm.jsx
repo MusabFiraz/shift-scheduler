@@ -1,25 +1,23 @@
 import { useState } from 'react';
+import { Alert, Box, Button, Card, Stack, TextField, Typography } from '@mui/material';
 import { api } from '../api';
+
+const EMPTY = { name: '', role: '', email: '', phone: '' };
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 // Quick checks in the browser, same rules as the API.
 function validate(form) {
   const errors = {};
-  if (!form.startTime) errors.startTime = 'Pick a start time.';
-  if (!form.endTime) errors.endTime = 'Pick an end time.';
-  // "HH:MM" strings compare correctly as text, same trick as the API
-  if (form.startTime && form.endTime && form.endTime <= form.startTime) {
-    errors.endTime = 'End time must be after the start time.';
+  if (!form.name.trim()) errors.name = 'Name is required.';
+  if (!form.role.trim()) errors.role = 'Role is required.';
+  if (form.email.trim() && !EMAIL_REGEX.test(form.email.trim())) {
+    errors.email = 'Enter a valid email, or leave it blank.';
   }
   return errors;
 }
 
-function AddAvailabilityForm({ employeeId, days, onAdded }) {
-  const [form, setForm] = useState({
-    dayOfWeek: '1',
-    startTime: '',
-    endTime: '',
-    note: '',
-  });
+function AddEmployeeForm({ roles, onAdded }) {
+  const [form, setForm] = useState(EMPTY);
   const [fieldErrors, setFieldErrors] = useState({});
   const [formError, setFormError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -40,22 +38,12 @@ function AddAvailabilityForm({ employeeId, days, onAdded }) {
 
     setSaving(true);
     try {
-      await api(`/employees/${employeeId}/availability`, {
-        method: 'POST',
-        // the API wants dayOfWeek as a NUMBER, but form inputs always give text
-        body: { ...form, dayOfWeek: Number(form.dayOfWeek) },
-      });
-      // keep the day (managers often add several windows), clear the rest
-      setForm({ ...form, startTime: '', endTime: '', note: '' });
+      await api('/employees', { method: 'POST', body: form });
+      setForm(EMPTY);
       onAdded();
     } catch (err) {
       if (err.field) {
         setFieldErrors({ [err.field]: err.message });
-      } else if (err.status === 409) {
-        // overlap is about the whole window, not one input
-        setFormError(
-          'That overlaps a window already set for this day. Change or delete the existing one first.'
-        );
       } else {
         setFormError(err.message);
       }
@@ -65,46 +53,65 @@ function AddAvailabilityForm({ employeeId, days, onAdded }) {
   }
 
   return (
-    <form onSubmit={handleSubmit} noValidate>
-      <h2>Add availability</h2>
-
-      <label>
-        Day
-        <select name="dayOfWeek" value={form.dayOfWeek} onChange={handleChange}>
-          {days.map((d, i) => (
-            <option key={d} value={i}>{d}</option>
-          ))}
-        </select>
-      </label>
-      {fieldErrors.dayOfWeek && <p role="alert">{fieldErrors.dayOfWeek}</p>}
-
-      <label>
-        From
-        <input type="time" name="startTime" value={form.startTime}
-          onChange={handleChange} aria-invalid={!!fieldErrors.startTime} />
-      </label>
-      {fieldErrors.startTime && <p role="alert">{fieldErrors.startTime}</p>}
-
-      <label>
-        To
-        <input type="time" name="endTime" value={form.endTime}
-          onChange={handleChange} aria-invalid={!!fieldErrors.endTime} />
-      </label>
-      {fieldErrors.endTime && <p role="alert">{fieldErrors.endTime}</p>}
-
-      <label>
-        Note (why, optional)
-        <input name="note" value={form.note} onChange={handleChange}
-          maxLength={200} aria-invalid={!!fieldErrors.note} />
-      </label>
-      {fieldErrors.note && <p role="alert">{fieldErrors.note}</p>}
-
-      {formError && <p role="alert">{formError}</p>}
-      <button type="submit" disabled={saving}>
-        {saving ? 'Adding...' : 'Add'}
-      </button>
-    </form>
+    <Card variant="outlined" sx={{ p: 2 }}>
+      <Typography variant="h6" component="h2" gutterBottom>
+        Add an employee
+      </Typography>
+      <Box component="form" onSubmit={handleSubmit} noValidate>
+        <Stack spacing={2}>
+          <TextField
+            label="Name"
+            name="name"
+            value={form.name}
+            onChange={handleChange}
+            error={!!fieldErrors.name}
+            helperText={fieldErrors.name}
+            slotProps={{ htmlInput: { maxLength: 100 } }}
+            fullWidth
+          />
+          <TextField
+            label="Role"
+            name="role"
+            value={form.role}
+            onChange={handleChange}
+            error={!!fieldErrors.role}
+            helperText={fieldErrors.role}
+            slotProps={{ htmlInput: { maxLength: 50, list: 'existing-roles' } }}
+            fullWidth
+          />
+          <datalist id="existing-roles">
+            {roles.map((r) => <option key={r} value={r} />)}
+          </datalist>
+          <TextField
+            label="Email (optional)"
+            name="email"
+            type="email"
+            value={form.email}
+            onChange={handleChange}
+            error={!!fieldErrors.email}
+            helperText={fieldErrors.email}
+            slotProps={{ htmlInput: { maxLength: 254 } }}
+            fullWidth
+          />
+          <TextField
+            label="Phone (optional)"
+            name="phone"
+            type="tel"
+            value={form.phone}
+            onChange={handleChange}
+            error={!!fieldErrors.phone}
+            helperText={fieldErrors.phone}
+            slotProps={{ htmlInput: { maxLength: 30 } }}
+            fullWidth
+          />
+          {formError && <Alert severity="error">{formError}</Alert>}
+          <Button type="submit" variant="contained" size="large" disabled={saving}>
+            {saving ? 'Adding...' : 'Add employee'}
+          </Button>
+        </Stack>
+      </Box>
+    </Card>
   );
 }
 
-export default AddAvailabilityForm;
+export default AddEmployeeForm;

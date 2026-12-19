@@ -1,4 +1,7 @@
 import { useState } from 'react';
+import {
+  Alert, Box, Button, Card, MenuItem, Stack, TextField, Typography,
+} from '@mui/material';
 import { api } from '../api';
 
 // Quick checks in the browser, same rules as the API.
@@ -65,45 +68,70 @@ function AddAvailabilityForm({ employeeId, days, onAdded }) {
   }
 
   return (
-    <form onSubmit={handleSubmit} noValidate>
-      <h2>Add availability</h2>
+    <Card variant="outlined" sx={{ p: 2, mb: 3 }}>
+      <Typography variant="h6" component="h2" gutterBottom>
+        Add availability
+      </Typography>
+      <Box component="form" onSubmit={handleSubmit} noValidate>
+        <Stack spacing={2}>
+          <TextField
+            select
+            label="Day"
+            name="dayOfWeek"
+            value={form.dayOfWeek}
+            onChange={handleChange}
+            error={!!fieldErrors.dayOfWeek}
+            helperText={fieldErrors.dayOfWeek}
+            fullWidth
+          >
+            {days.map((d, i) => (
+              <MenuItem key={d} value={String(i)}>{d}</MenuItem>
+            ))}
+          </TextField>
 
-      <label>
-        Day
-        <select name="dayOfWeek" value={form.dayOfWeek} onChange={handleChange}>
-          {days.map((d, i) => (
-            <option key={d} value={i}>{d}</option>
-          ))}
-        </select>
-      </label>
-      {fieldErrors.dayOfWeek && <p role="alert">{fieldErrors.dayOfWeek}</p>}
+          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
+            <TextField
+              label="From"
+              name="startTime"
+              type="time"
+              value={form.startTime}
+              onChange={handleChange}
+              error={!!fieldErrors.startTime}
+              helperText={fieldErrors.startTime}
+              slotProps={{ inputLabel: { shrink: true } }}
+              fullWidth
+            />
+            <TextField
+              label="To"
+              name="endTime"
+              type="time"
+              value={form.endTime}
+              onChange={handleChange}
+              error={!!fieldErrors.endTime}
+              helperText={fieldErrors.endTime}
+              slotProps={{ inputLabel: { shrink: true } }}
+              fullWidth
+            />
+          </Stack>
 
-      <label>
-        From
-        <input type="time" name="startTime" value={form.startTime}
-          onChange={handleChange} aria-invalid={!!fieldErrors.startTime} />
-      </label>
-      {fieldErrors.startTime && <p role="alert">{fieldErrors.startTime}</p>}
+          <TextField
+            label="Note (why, optional)"
+            name="note"
+            value={form.note}
+            onChange={handleChange}
+            error={!!fieldErrors.note}
+            helperText={fieldErrors.note}
+            slotProps={{ htmlInput: { maxLength: 200 } }}
+            fullWidth
+          />
 
-      <label>
-        To
-        <input type="time" name="endTime" value={form.endTime}
-          onChange={handleChange} aria-invalid={!!fieldErrors.endTime} />
-      </label>
-      {fieldErrors.endTime && <p role="alert">{fieldErrors.endTime}</p>}
-
-      <label>
-        Note (why, optional)
-        <input name="note" value={form.note} onChange={handleChange}
-          maxLength={200} aria-invalid={!!fieldErrors.note} />
-      </label>
-      {fieldErrors.note && <p role="alert">{fieldErrors.note}</p>}
-
-      {formError && <p role="alert">{formError}</p>}
-      <button type="submit" disabled={saving}>
-        {saving ? 'Adding...' : 'Add'}
-      </button>
-    </form>
+          {formError && <Alert severity="error">{formError}</Alert>}
+          <Button type="submit" variant="contained" size="large" disabled={saving}>
+            {saving ? 'Adding...' : 'Add'}
+          </Button>
+        </Stack>
+      </Box>
+    </Card>
   );
 }
 

@@ -1,7 +1,10 @@
 import { useState } from 'react';
+import { Link as RouterLink, useNavigate } from 'react-router-dom';
+import {
+  Alert, Box, Button, Container, Link, Stack, TextField, Typography,
+} from '@mui/material';
 import { api } from '../api';
 import { useAuth } from '../AuthContext';
-import { Link, useNavigate } from 'react-router-dom';
 
 function Login() {
   const navigate = useNavigate();
@@ -27,37 +30,49 @@ function Login() {
   }
 
   return (
-    <main>
-      <h1>Log in</h1>
-      {sessionExpired && <p role="alert">Your session expired. Please log in again.</p>}
-      <form onSubmit={handleSubmit}>
-        <label>
-          Email
-          <input
+    <Container maxWidth="xs" sx={{ py: 6 }}>
+      <Typography variant="h4" component="h1" gutterBottom>
+        Log in
+      </Typography>
+
+      {sessionExpired && (
+        <Alert severity="info" sx={{ mb: 2 }}>
+          Your session expired. Please log in again.
+        </Alert>
+      )}
+
+      <Box component="form" onSubmit={handleSubmit}>
+        <Stack spacing={2}>
+          <TextField
+            label="Email"
             type="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             autoComplete="email"
             required
+            fullWidth
           />
-        </label>
-        <label>
-          Password
-          <input
+          <TextField
+            label="Password"
             type="password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             autoComplete="current-password"
             required
+            fullWidth
           />
-        </label>
-        {error && <p role="alert">{error}</p>}
-        <button type="submit" disabled={loading}>
-          {loading ? 'Logging in...' : 'Log in'}
-        </button>
-      </form>
-      <p>New here? <Link to="/signup">Create an account</Link></p>
-    </main>
+          {error && <Alert severity="error">{error}</Alert>}
+          <Button type="submit" variant="contained" size="large" disabled={loading}>
+            {loading ? 'Logging in...' : 'Log in'}
+          </Button>
+        </Stack>
+      </Box>
+
+      <Typography sx={{ mt: 3 }}>
+        New here?{' '}
+        <Link component={RouterLink} to="/signup">Create an account</Link>
+      </Typography>
+    </Container>
   );
 }
 
